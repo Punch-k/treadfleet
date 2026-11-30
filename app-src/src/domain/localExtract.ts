@@ -64,7 +64,7 @@ export function localExtract(transcript: string): ExtractedJob {
       x.evidence[`wheels.${i}.installedSize`] = s.match(new RegExp(`[^,.]{0,24}${size[1].replace('.', '\\.')}[^,]*`, 'i'))?.[0]?.trim() ?? size[0];
     }
     if (/\b(repair|patch|plug|réparé|réparation|réparer)\b/i.test(s)) { cur.action = 'repair'; x.evidence[`wheels.${i}.action`] = s; }
-    const tq = s.match(/(torqu\p{L}*|serr\p{L}*)\s*(?:to|at|à)?\s*(\d{3})/iu);
+    const tq = s.match(/(torqu\p{L}*|serr\p{L}*)\s*(?:to|at|à)?\s*(\d{2,4})\b/iu);
     if (tq) { cur.torqueFtLb = +tq[2]; x.evidence[`wheels.${i}.torqueFtLb`] = tq[0]; }
     if (/star|étoile/i.test(s)) cur.pattern = 'star';
   }

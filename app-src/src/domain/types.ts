@@ -16,6 +16,8 @@ export interface Company {
   nextInvoiceNo: number;
   defaultLang: Lang;
   retorqueKm?: number;
+  /** technicians send invoices straight to the customer and the office from the truck (default on) */
+  techSendsInvoice?: boolean;
 }
 
 export interface Fleet {
@@ -23,6 +25,8 @@ export interface Fleet {
   name: string;
   apEmail?: string;
   poRequired: boolean;
+  phone?: string;
+  contact?: string;
   /** Optional pattern a PO must match, e.g. "^WB-\\d+$". */
   poPattern?: string;
   notes?: string;
@@ -56,6 +60,8 @@ export interface TorqueRecord {
   recordedAt: string;          // ISO
   retorqueDueKm: number;       // reminder point
   retorqueConfirmedAt?: string;
+  /** technician tapped Confirm after the value was read back */
+  confirmedByTech?: string;
 }
 
 /** What the voice-note extractor returns. Every field may be missing; the owner reviews before anything is sent. */
@@ -115,5 +121,26 @@ export interface Job {
   invoiceNo?: string;
   approvedAt?: string;
   sentAt?: string;
+  paidAt?: string;
+  dueAt?: string;               // payment due date (sentAt + fleet terms)
   history: Array<{ at: string; who: string; what: string }>;
+  // v2 scheduling and field data
+  unitId?: string;
+  priority?: 'urgent' | 'high' | 'normal';
+  scheduledAt?: string;         // planned start
+  durationMin?: number;         // planned length
+  startedAt?: string;
+  completedAt?: string;
+  lat?: number; lng?: number;
+  requestId?: string;
+  signature?: { name: string; dataUrl: string; at: string };
+  checklist?: Array<{ id: string; label: string; done: boolean }>;
+  /** Yard checks: tread readings per unit and position, in 32nds. */
+  readings?: Array<{ unitId: string; posKey: string; tread32: number; psi?: number }>;
+  /** shop bay for shop jobs */
+  bayId?: string;
+  /** driver inspection this work order came from */
+  dvirId?: string;
+  /** parts scanned onto the job */
+  scannedParts?: Array<{ code: string; priceItemId?: string; at: string }>;
 }

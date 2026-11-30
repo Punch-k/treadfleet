@@ -47,6 +47,8 @@ do $$ begin
 end $$;
 update public.jobs set transcript = 'Unit 4521 steer left...', status = 'recorded' where id = :'ja';
 insert into public.job_lines(job_id, company_id, description, qty, unit_price_cents) values (:'ja', :'ca', '11R22.5', 1, 61200);
+-- v2: a tech may fill in a missing PO on site, never overwrite one
+update public.jobs set po = '77812' where number = 1001;
 do $$ declare ok boolean := false; begin
   begin update public.jobs set po = 'HACK' where number = 1001; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: tech changed PO'; end if;

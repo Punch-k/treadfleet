@@ -1,12 +1,12 @@
 // Runs the migration and the security tests on PGlite (Postgres in WebAssembly). No Docker needed.
 //   node scripts/test-db.mjs
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const db = new PGlite();
 const clean = (s) => s.replace(/create extension[^;]*;/gi, '');
 await db.exec(clean(readFileSync('supabase/tests/auth_shim.sql', 'utf8')));
-await db.exec(clean(readFileSync('supabase/migrations/20261122000000_core.sql', 'utf8')));
+for (const f of readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort()) await db.exec(clean(readFileSync(`supabase/migrations/${f}`, 'utf8')));
 await db.exec(`create or replace function public.as_user_shim(u uuid) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', u::text, false); select null::void $$;
   grant execute on function public.as_user_shim(uuid) to anon, authenticated;`);
@@ -29,7 +29,7 @@ function split(text) {
 }
 
 const vars = {};
-for (const { sql, gset } of split(readFileSync('supabase/tests/rls_test.sql', 'utf8'))) {
+for (const file of ['rls_test.sql', 'rls_v2_test.sql']) for (const { sql, gset } of split(readFileSync(`supabase/tests/${file}`, 'utf8'))) {
   const s = sql.replace(/:'(\w+)'/g, (_, k) => `'${vars[k]}'`).replace(/pg_temp\.as_user/g, 'public.as_user_shim');
   try {
     const r = await db.query(s);

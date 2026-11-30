@@ -1,26 +1,19 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+
 import './styles.css';
 import App from './App';
-import { actions, get } from './store';
-import { sampleState, SAMPLE_NOTE } from './sample';
+import { actions } from './store';
 import { HOSTED } from './services';
-import { localExtract } from './domain/localExtract';
-import { linesFromExtraction } from './domain/lines';
-import { torqueFromExtraction } from './domain/torque';
 
-// Demo-only URL options for walkthroughs and screenshots: ?seed=sample|recorded&role=owner|tech&lang=en|fr
+// Demo-only URL options for walkthroughs and screenshots: ?seed=sample&role=owner|tech|fleet&lang=en|fr
 const q = new URLSearchParams(location.search);
-if (!HOSTED && q.get('seed')) {
-  actions.reset(); actions.load(sampleState());
-  if (q.get('seed') === 'recorded' || q.get('seed') === 'approved') {
-    const lang = (q.get('lang') as 'en' | 'fr') ?? 'en';
-    const s = get(); const j = s.jobs.find(x => x.number === 1187)!; const x = localExtract(SAMPLE_NOTE[lang]);
-    actions.updateJob(j.id, { transcript: SAMPLE_NOTE[lang], extracted: x, lines: linesFromExtraction(x, s.prices, lang), torque: torqueFromExtraction(x, j.techName, new Date().toISOString()), status: 'review' }, 'voice note recorded');
-    if (q.get('seed') === 'approved') { actions.updateJob(j.id, { po: '77812' }, 'PO added'); actions.approve(j.id); }
-  }
-}
-if (!HOSTED && q.get('role')) actions.setRole(q.get('role') === 'tech' ? 'tech' : 'owner');
+if (!HOSTED && q.get('seed')) actions.loadDemo();
+if (!HOSTED && q.get('role')) { const r = q.get('role'); actions.setRole(r === 'tech' ? 'tech' : r === 'fleet' ? 'fleet' : 'owner'); }
 if (q.get('lang')) actions.setLang(q.get('lang') === 'fr' ? 'fr' : 'en');
+if (q.toString()) history.replaceState(null, '', location.pathname + location.hash);
+
+// Offline: cache the app shell so the tech app opens with no signal (production build only).
+if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => undefined); });
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

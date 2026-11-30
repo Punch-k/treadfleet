@@ -2,9 +2,10 @@
 // Demo mode: the browser's live speech recognition (where available) + the built-in rule-based reader.
 // Hosted mode (VITE_SUPABASE_URL set): audio goes to the `extract-job` edge function, which transcribes it and asks
 // Claude to fill the job schema using only the company's own price list.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExtractedJob, Lang, PriceItem } from './domain/types';
 import { localExtract } from './domain/localExtract';
+import { clearChunks, recoverUnfinished, saveChunk } from './audioStore';
 
 export const HOSTED = Boolean(import.meta.env.VITE_SUPABASE_URL);
 
@@ -38,6 +39,9 @@ export function useRecorder(lang: Lang) {
   const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
   const SRClass = W.SpeechRecognition ?? W.webkitSpeechRecognition;
   const liveSupported = Boolean(SRClass);
+  const [recovered, setRecovered] = useState(false);
+  // a note that never reached Stop (app closed, crash, battery) is restored on the next open
+  useEffect(() => { void recoverUnfinished().then(b => { if (b && b.size) { setAudio(b); setRecovered(true); } }); }, []);
 
   const start = useCallback(async () => {
     finalText.current = transcript ? transcript + ' ' : '';
@@ -47,9 +51,12 @@ export function useRecorder(lang: Lang) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const chunks: BlobPart[] = [];
       const m = new MediaRecorder(stream);
-      m.ondataavailable = e => chunks.push(e.data);
-      m.onstop = () => { setAudio(new Blob(chunks, { type: m.mimeType })); stream.getTracks().forEach(t => t.stop()); };
-      m.start(); rec.current = m;
+      const session = String(Date.now());
+      await clearChunks();
+      // every 5 s a chunk is also written to the device, so a crash or dead battery loses seconds, not the note
+      m.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); void saveChunk({ session, type: m.mimeType, data: e.data }); } };
+      m.onstop = () => { setAudio(new Blob(chunks, { type: m.mimeType })); stream.getTracks().forEach(t => t.stop()); void clearChunks(); };
+      m.start(5000); rec.current = m;
     } catch { /* no microphone permission: live transcript or typing still works */ }
     if (SRClass) {
       const s = new SRClass(); s.lang = lang === 'fr' ? 'fr-CA' : 'en-CA'; s.continuous = true; s.interimResults = true;
@@ -73,7 +80,7 @@ export function useRecorder(lang: Lang) {
     rec.current = null; sr.current = null;
   }, []);
 
-  return { recording, transcript, setTranscript, seconds, audio, start, stop, liveSupported };
+  return { recording, transcript, setTranscript, seconds, audio, start, stop, liveSupported, recovered };
 }
 
 export function fileToDataUrl(f: File, maxW = 1280): Promise<string> {
