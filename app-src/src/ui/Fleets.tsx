@@ -7,8 +7,10 @@ import { invStatus, jobTotal, money, tireForecasts } from '../data/selectors';
 import { positionsFor, posKey, wearForecast } from '../domain/fleet';
 import { uid } from '../domain/lines';
 import type { Fleet } from '../domain/types';
+import { CustomerImportButton } from './CustomerImport';
 import { Card, PageHeader, Pill, Tabs, SearchBox, Drawer, Stat, Tread, Empty } from './kit';
 import { WheelDiagram, TreadLegend } from './WheelDiagram';
+import { FleetAccount } from './FleetAccount';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
 
 export function FleetsPage() {
@@ -23,9 +25,9 @@ export function FleetsPage() {
   }).sort((a, b) => b.ytd - a.ytd);
   return (
     <>
-      <PageHeader title={tt('Fleets', 'Flottes')} sub={tt('Your customers: their units, PO rules, spend and what they owe.', 'Vos clients : unités, règles de BC, dépenses et soldes.')} actions={<button className="btn primary" onClick={() => setEdit({ id: uid('f'), name: '', poRequired: true })}><Plus size={16} />{tt('Add fleet', 'Ajouter une flotte')}</button>} />
+      <PageHeader title={tt('Fleets', 'Flottes')} sub={tt('Your customers: their units, PO rules, spend and what they owe.', 'Vos clients : unités, règles de BC, dépenses et soldes.')} actions={<><CustomerImportButton /><button className="btn primary" onClick={() => setEdit({ id: uid('f'), name: '', poRequired: true })}><Plus size={16} />{tt('Add fleet', 'Ajouter une flotte')}</button></>} />
       <div className="filters"><SearchBox value={q} onChange={setQ} placeholder={tt('Search fleets', 'Rechercher une flotte')} /></div>
-      <Card pad={false}><div className="tscroll"><table className="t">
+      <Card pad={false}><div className="tscroll" tabIndex={0}><table className="t">
         <thead><tr><th>{tt('Fleet', 'Flotte')}</th><th className="num">{tt('Units', 'Unités')}</th><th className="num">{tt('Open jobs', 'Travaux ouverts')}</th><th>{tt('PO rule', 'Règle BC')}</th><th className="num">{tt('Invoiced (12 wk)', 'Facturé (12 sem.)')}</th><th className="num">{tt('Owing', 'Dû')}</th><th className="num">{tt('Overdue', 'En retard')}</th></tr></thead>
         <tbody>{rows.map(r => (
           <tr key={r.f.id} className="click" onClick={() => nav(`/fleets/${r.f.id}`)}>
@@ -59,7 +61,7 @@ function FleetEditor({ fleet, onClose }: { fleet: Fleet | null; onClose: () => v
 export function FleetDetail() {
   const { id } = useParams(); const { tt, lang, date } = useT(); const st = useStatus(); const nav = useNavigate();
   const s = useStore(x => x); const f = s.fleets.find(x => x.id === id);
-  const [tab, setTab] = useState<'units' | 'jobs' | 'invoices'>('units'); const [edit, setEdit] = useState<Fleet | null>(null);
+  const [tab, setTab] = useState<'units' | 'jobs' | 'invoices' | 'account'>('units'); const [edit, setEdit] = useState<Fleet | null>(null);
   const fc = useMemo(() => tireForecasts(s).filter(x => s.units.find(u => u.id === x.unitId)?.fleetId === id), [s, id]);
   if (!f) return <Empty title={tt('Fleet not found', 'Flotte introuvable')} />;
   const units = s.units.filter(u => u.fleetId === f.id);
@@ -77,7 +79,8 @@ export function FleetDetail() {
         <Stat label={tt('Owing', 'Dû')} value={money(owing, lang)} tone={owing ? 'warn' : 'good'} />
         <Stat label={tt('Tires due in 90 days', 'Pneus à remplacer d’ici 90 jours')} value={due90} tone={due90 ? 'info' : 'good'} sub={tt('from tread wear trend', "selon la tendance d'usure")} />
       </div>
-      <Tabs value={tab} onChange={setTab} items={[['units', tt('Units', 'Unités'), units.length], ['jobs', tt('Jobs', 'Travaux'), jobs.length], ['invoices', tt('Invoices', 'Factures'), invoices.length]]} />
+      <Tabs value={tab} onChange={setTab} items={[['units', tt('Units', 'Unités'), units.length], ['jobs', tt('Jobs', 'Travaux'), jobs.length], ['invoices', tt('Invoices', 'Factures'), invoices.length], ['account', tt('Account', 'Compte')]]} />
+      {tab === 'account' && <FleetAccount fleet={f} />}
       {tab === 'units' && <div className="unit-grid">{units.map(u => {
         const worst = Math.min(...Object.values(u.tires).map(t => t.tread32));
         return <button key={u.id} className="unit-card" onClick={() => nav(`/units/${u.id}`)}>
@@ -101,7 +104,7 @@ export function UnitsPage() {
     <>
       <PageHeader title={tt('Units & tires', 'Unités et pneus')} sub={tt('Every tractor and trailer you service, with the tire on each position and its tread history.', 'Chaque tracteur et remorque que vous entretenez, avec le pneu de chaque position et son historique d’usure.')} />
       <div className="filters"><SearchBox value={q} onChange={setQ} placeholder={tt('Unit number or make', 'Numéro ou marque')} /><select value={fleetF} onChange={e => setFleetF(e.target.value)}><option value="">{tt('All fleets', 'Toutes les flottes')}</option>{s.fleets.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
-      <Card pad={false}><div className="tscroll"><table className="t">
+      <Card pad={false}><div className="tscroll" tabIndex={0}><table className="t">
         <thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Make / year', 'Marque / année')}</th><th>{tt('Axles', 'Essieux')}</th><th>{tt('Lowest tread', 'Usure la plus basse')}</th><th className="num">{tt('Tires', 'Pneus')}</th></tr></thead>
         <tbody>{list.map(u => { const ts = Object.values(u.tires); const worst = Math.min(...ts.map(t => t.tread32)); return (
           <tr key={u.id} className="click" onClick={() => nav(`/units/${u.id}`)}><td><b>{u.number}</b></td><td>{fleet(u.fleetId)}</td><td>{u.make} · {u.year}</td><td className="small">{u.config.replace('_', ' ')}</td><td><Tread v={worst} /></td><td className="num">{ts.length}</td></tr>); })}</tbody>

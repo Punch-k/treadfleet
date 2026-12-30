@@ -16,4 +16,8 @@ if (q.toString()) history.replaceState(null, '', location.pathname + location.ha
 // Offline: cache the app shell so the tech app opens with no signal (production build only).
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => undefined); });
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+if (HOSTED) void import('./backend/errors').then(m => m.installErrorReporting());
+
+const root = createRoot(document.getElementById('root')!);
+if (HOSTED) import('./ui/Auth').then(({ AuthGate }) => root.render(<StrictMode><AuthGate><App /></AuthGate></StrictMode>));
+else root.render(<StrictMode><App /></StrictMode>);

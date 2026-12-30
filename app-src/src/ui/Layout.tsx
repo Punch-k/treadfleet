@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Map, Inbox, Wrench, Building2, Truck, Receipt, Package, BarChart3, ShieldCheck, Users, Tag, Settings, Bell, Search, Plus, Menu, X, CircleDot, FileText, TrendingUp, LifeBuoy, ClipboardCheck, Siren, MapPinned, CalendarClock, Boxes, UserCheck, Fuel, Gauge, ShoppingCart, Plug } from 'lucide-react';
+import { LayoutDashboard, Map, Inbox, Wrench, Building2, Truck, Receipt, Package, BarChart3, ShieldCheck, Users, Tag, Settings, Bell, Search, Plus, Menu, X, CircleDot, FileText, TrendingUp, LifeBuoy, ClipboardCheck, Siren, MapPinned, CalendarClock, Boxes, UserCheck, Fuel, Gauge, ShoppingCart, Plug, LogOut } from 'lucide-react';
 import { actions, useStore } from '../store';
 import { useT } from '../i18n';
 import { alerts } from '../data/selectors';
@@ -22,7 +22,8 @@ function useNav(): Array<{ en: string; fr: string; items: NavItem[] }> {
       { en: 'Fleet portal', fr: 'Portail flotte', items: [
         { to: '/', icon: <LayoutDashboard size={18} />, en: 'Dashboard', fr: 'Tableau de bord' },
         { to: '/map', icon: <MapPinned size={18} />, en: 'Live map', fr: 'Carte en direct' },
-        { to: '/units', icon: <Truck size={18} />, en: 'Units & tires', fr: 'Unités et pneus' },
+        { to: '/units', icon: <Truck size={18} />, en: 'Units', fr: 'Unités' },
+        { to: '/tires', icon: <CircleDot size={18} />, en: 'Tires', fr: 'Pneus' },
         { to: '/maintenance', icon: <CalendarClock size={18} />, en: 'Maintenance & inspections', fr: 'Entretien et inspections' },
         { to: '/assets', icon: <Boxes size={18} />, en: 'Assets', fr: 'Actifs' },
         { to: '/drivers', icon: <UserCheck size={18} />, en: 'Drivers & safety', fr: 'Chauffeurs et sécurité' },
@@ -47,7 +48,8 @@ function useNav(): Array<{ en: string; fr: string; items: NavItem[] }> {
     ] },
     { en: 'Customers', fr: 'Clients', items: [
       { to: '/fleets', icon: <Building2 size={18} />, en: 'Fleets', fr: 'Flottes' },
-      { to: '/units', icon: <Truck size={18} />, en: 'Units & tires', fr: 'Unités et pneus' },
+      { to: '/units', icon: <Truck size={18} />, en: 'Units', fr: 'Unités' },
+      { to: '/tires', icon: <CircleDot size={18} />, en: 'Tires', fr: 'Pneus', badge: s.tires.filter(t => t.status === 'mounted' && t.tread32 != null && t.tread32 < (t.posKey?.startsWith('steer') ? 4 : 2)).length },
     ] },
     { en: 'Fleet management', fr: 'Gestion de flotte', items: [
       { to: '/assets', icon: <Boxes size={18} />, en: 'Assets', fr: 'Actifs' },
@@ -79,11 +81,11 @@ export function RoleLang({ dark }: { dark?: boolean }) {
   const { tt, lang } = useT(); const role = useStore(s => s.role);
   return (
     <div className={`row tight ${dark ? 'on-dark' : ''}`}>
-      <div className="seg" role="group" aria-label="View">
+      {HOSTED ? <button className="btn ghost sm" onClick={() => { void import('../backend/sync').then(m => m.signOut()); }}><LogOut size={14} />{tt('Sign out', 'Se déconnecter')}</button> : <div className="seg" role="group" aria-label="View">
         <button className={role === 'owner' ? 'on' : ''} onClick={() => actions.setRole('owner')}>{tt('Office', 'Bureau')}</button>
         <button className={role === 'tech' ? 'on' : ''} onClick={() => actions.setRole('tech')}>{tt('Tech app', 'Appli tech')}</button>
         <button className={role === 'fleet' ? 'on' : ''} onClick={() => { actions.markSeen('portal'); actions.setRole('fleet'); }}>{tt('Fleet portal', 'Portail flotte')}</button>
-      </div>
+      </div>}
       <div className="seg" role="group" aria-label="Language">
         <button className={lang === 'en' ? 'on' : ''} onClick={() => actions.setLang('en')}>EN</button>
         <button className={lang === 'fr' ? 'on' : ''} onClick={() => actions.setLang('fr')}>FR</button>
@@ -120,17 +122,18 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
+        <div className="sb-rl"><RoleLang /></div>
         <div className="sb-foot">{st.role === 'fleet' && <span className="demo-tag">{tt(`Portal view of ${company?.name}'s customer`, `Vue portail d'un client de ${company?.name}`)}</span>}{!HOSTED && <span className="demo-tag">{tt('Demo data · stays in this browser', 'Données démo · restent dans ce navigateur')}</span>}</div>
       </aside>
       <div className="main">
         <header className="topbar">
           <button className="icon-btn burger" onClick={() => setMenu(true)} aria-label="Menu"><Menu size={20} /></button>
-          {st.role !== 'fleet' && <button className="tb-search" onClick={() => setPalette(true)}><Search size={16} /><span>{tt('Search jobs, fleets, units, invoices…', 'Rechercher travaux, flottes, unités, factures…')}</span><kbd>Ctrl K</kbd></button>}
+          {st.role !== 'fleet' && <button className="tb-search" aria-label={`${tt("Search jobs, fleets, units, invoices…", "Rechercher travaux, flottes, unités, factures…")} Ctrl K`} onClick={() => setPalette(true)}><Search size={16} /><span>{tt('Search jobs, fleets, units, invoices…', 'Rechercher travaux, flottes, unités, factures…')}</span><kbd>Ctrl K</kbd></button>}
           <div className="tb-right">
             {st.role === 'fleet' ? <button className="btn primary sm" onClick={() => navigate('/request')}><Siren size={16} />{tt('Request service', 'Demander un service')}</button>
               : <button className="btn primary sm" onClick={() => navigate('/jobs?new=1')}><Plus size={16} />{tt('New job', 'Nouveau travail')}</button>}
             {st.role !== 'fleet' && <div className="bell-wrap">
-              <button className="icon-btn" onClick={() => setBell(b => !b)} aria-label={tt('Alerts', 'Alertes')}><Bell size={19} />{al.length > 0 && <span className="dot-n">{al.length > 99 ? '99+' : al.length}</span>}</button>
+              <button className="icon-btn" onClick={() => setBell(b => !b)} aria-label={`${tt('Alerts', 'Alertes')}${al.length ? ` ${al.length > 99 ? '99+' : al.length}` : ''}`}><Bell size={19} />{al.length > 0 && <span className="dot-n">{al.length > 99 ? '99+' : al.length}</span>}</button>
               {bell && (
                 <div className="popover" onMouseLeave={() => setBell(false)}>
                   <div className="pop-h"><b>{tt('Alerts', 'Alertes')}</b><NavLink to="/compliance" onClick={() => setBell(false)}>{tt('Rules', 'Règles')}</NavLink></div>
@@ -139,7 +142,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>}
-            <RoleLang />
+            <div className="tb-rl"><RoleLang /></div>
           </div>
         </header>
         <main className="content">{children}</main>

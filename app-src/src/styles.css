@@ -375,3 +375,42 @@ select.bare{border:0;padding:0;font-weight:700;font-size:15px;background:transpa
 .integ{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line2)} .integ>svg{color:var(--accent);flex:none}
 .best{color:var(--ok);font-weight:700}
 .list li>span{color:var(--ink2)}
+
+/* sign-in (hosted app) */
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px 14px;background:var(--bg,#f5f6f8)}
+.auth-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px 24px;box-shadow:var(--shadow)}
+.auth-brand{display:flex;align-items:center;gap:8px;font-weight:750;font-size:16px;margin-bottom:18px}
+.auth-logo{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--brand);color:var(--brand-ink);font-size:12px}
+.auth-lang{margin-left:auto}
+.auth-h{font-size:20px;margin:0 0 12px}
+.auth-form{display:grid;gap:12px;margin-top:8px} .auth-form label{display:grid;gap:4px;font-weight:600;font-size:13px}
+.auth-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px}
+.auth-fine{color:var(--mute);font-size:12px;margin-top:14px}
+.auth-qr{display:block;width:180px;height:180px;margin:10px auto;background:#fff}
+.auth-secret{display:block;word-break:break-all;margin-top:6px;font-size:12px}
+.sync-banner{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px))}
+/* tires */
+.warn-t{color:#9a6a00;font-weight:700} .chip.bad{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.tc{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;display:grid;gap:8px;background:#fff}
+.tc-h{font-size:14px} .tc-l{font-weight:650;font-size:12.5px;color:var(--ink2);display:grid;gap:4px}
+.chips.big .chip{padding:6px 11px;font-size:13px} .tc-done{margin:10px 0 0;padding-left:18px;font-size:13px}
+
+/* national accounts: statement aging + contract prices */
+.fa-kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)} .fa-kv>span{color:var(--mute);font-size:13px}
+.aging{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.aging-b{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.aging-b span{font-size:11.5px;color:var(--mute)} .aging-b b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aging-b.warn{border-color:#f0c36d;background:rgba(240,195,109,.12)} .aging-b.bad{border-color:#f19b8b;background:rgba(241,155,139,.12)}
+.pad-s{padding:10px 14px}
+@media (max-width:430px){.aging{grid-template-columns:repeat(3,1fr)}}
+.opt-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.opt-card>span{display:flex;flex-direction:column;gap:2px} .opt-card.on{border-color:var(--amber,#d3982a);box-shadow:0 0 0 1px var(--amber,#d3982a) inset}
+
+/* phones: view + language switches move from the top bar into the menu */
+.sb-rl{display:none}
+@media (max-width:560px){ .tb-rl{display:none} .sb-rl{display:block;padding:10px 14px;border-top:1px solid var(--line)} .sb-rl .row{flex-wrap:wrap;gap:8px} .sb-rl .seg button{padding:6px 9px;font-size:12px} }
+/* phones: hide secondary table columns marked .hide-s */
+@media (max-width:560px){ .t .hide-s{display:none} }
+
+/* links inside text must not rely on colour alone */
+.feed a,.wrap a:not(.btn){text-decoration:underline;text-underline-offset:2px}

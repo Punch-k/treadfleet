@@ -39,16 +39,16 @@ export function JobsPage() {
       ]} />
       <div className="filters">
         <SearchBox value={q} onChange={setQ} placeholder={tt('Search job, unit, PO, invoice…', 'Rechercher travail, unité, BC, facture…')} />
-        <select value={type} onChange={e => setType(e.target.value)}><option value="">{tt('All types', 'Tous les types')}</option>{(['road_call', 'yard_check', 'shop'] as const).map(t => <option key={t} value={t}>{st(t)}</option>)}</select>
-        <select value={fleetF} onChange={e => setFleetF(e.target.value)}><option value="">{tt('All fleets', 'Toutes les flottes')}</option>{s.fleets.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
-        <select value={tech} onChange={e => setTech(e.target.value)}><option value="">{tt('All technicians', 'Tous les techniciens')}</option>{s.techs.map(t => <option key={t.id}>{t.name}</option>)}</select>
+        <select aria-label={tt('Job type', 'Type de travail')} value={type} onChange={e => setType(e.target.value)}><option value="">{tt('All types', 'Tous les types')}</option>{(['road_call', 'yard_check', 'shop'] as const).map(t => <option key={t} value={t}>{st(t)}</option>)}</select>
+        <select aria-label={tt('Fleet', 'Flotte')} value={fleetF} onChange={e => setFleetF(e.target.value)}><option value="">{tt('All fleets', 'Toutes les flottes')}</option>{s.fleets.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
+        <select aria-label={tt('Technician', 'Technicien')} value={tech} onChange={e => setTech(e.target.value)}><option value="">{tt('All technicians', 'Tous les techniciens')}</option>{s.techs.map(t => <option key={t.id}>{t.name}</option>)}</select>
         <div className="seg" style={{ marginLeft: 'auto' }}><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} aria-label="List"><List size={15} /></button><button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} aria-label="Board"><Columns3 size={15} /></button></div>
       </div>
 
       {view === 'list' ? (
         <Card pad={false}>
           {!list.length ? <Empty title={tt('No jobs match', 'Aucun travail')} /> : (
-            <div className="tscroll"><table className="t">
+            <div className="tscroll" tabIndex={0}><table className="t">
               <thead><tr><th>#</th><th>{tt('Status', 'Statut')}</th><th>{tt('Fleet / unit', 'Flotte / unité')}</th><th>{tt('Type', 'Type')}</th><th>{tt('When', 'Quand')}</th><th>{tt('Technician', 'Technicien')}</th><th>PO</th><th className="num">{tt('Total', 'Total')}</th></tr></thead>
               <tbody>{list.slice(0, 200).map(j => (
                 <tr key={j.id} className="click" onClick={() => nav(`/jobs/${j.id}`)}>

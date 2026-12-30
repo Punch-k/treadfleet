@@ -5,6 +5,8 @@ import { actions, useStore } from '../store';
 import { useT, useStatus } from '../i18n';
 import { blockers, BLOCKER_TEXT, lineTotal, totals } from '../domain/invoice';
 import { linesFromExtraction, positionLabel, uid } from '../domain/lines';
+import { priceFor, priceListFor } from '../domain/accounts';
+import { TextButtons } from './Texts';
 import { torqueFromExtraction, DEFAULT_RETORQUE_KM } from '../domain/torque';
 import { checkTorque } from '../domain/specs';
 import { localExtract } from '../domain/localExtract';
@@ -40,7 +42,7 @@ export function JobDetail() {
   const setLine = (lid: string, p: Partial<JobLine>) => actions.setLines(job.id, job.lines.map(l => (l.id === lid ? { ...l, ...p } : l)));
   const setTq = (i: number, p: Partial<TorqueRecord>) => actions.setTorque(job.id, job.torque.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const quotes = [...Object.values(job.extracted?.evidence ?? {}), ...job.lines.map(l => l.evidence ?? '')];
-  const reread = () => { if (!job.transcript) return; const x = localExtract(job.transcript); actions.updateJob(job.id, { extracted: x, unit: job.unit || x.unit, lines: linesFromExtraction(x, s.prices, lang), torque: torqueFromExtraction(x, job.techName, new Date().toISOString(), s.company?.retorqueKm ?? DEFAULT_RETORQUE_KM), status: 'review' }, 're-read voice note'); };
+  const reread = () => { if (!job.transcript) return; const x = localExtract(job.transcript); actions.updateJob(job.id, { extracted: x, unit: job.unit || x.unit, lines: linesFromExtraction(x, priceListFor(s.prices, s.fleets.find(f => f.id === job.fleetId)), lang), torque: torqueFromExtraction(x, job.techName, new Date().toISOString(), s.company?.retorqueKm ?? DEFAULT_RETORQUE_KM), status: 'review' }, 're-read voice note'); };
   const torqueKeys = job.torque.map(t => posKey(t.position));
 
   return (
@@ -56,6 +58,8 @@ export function JobDetail() {
           {(inv === 'sent' || inv === 'overdue') && <button className="btn" onClick={() => actions.recordPayment({ jobId: job.id, at: new Date().toISOString(), amountCents: tot.totalCents, method: 'eft' })}><CircleDollarSign size={16} />{tt('Record payment', 'Inscrire le paiement')}</button>}
         </>} />
 
+      {!frozen && <div className="row tight" style={{ marginBottom: 8 }}><TextButtons jobId={job.id} to="tech" kinds={['dispatch']} /><TextButtons jobId={job.id} to="fleet" kinds={['on_the_way', 'done']} /></div>}
+      {frozen && job.torque.length > 0 && <div className="row tight" style={{ marginBottom: 8 }}><TextButtons jobId={job.id} to="fleet" kinds={['retorque']} /></div>}
       <Tabs value={tab} onChange={setTab} items={[['overview', tt('Overview', 'Aperçu')], ['lines', tt('Invoice lines', 'Lignes de facture'), job.lines.length], ['tires', tt('Tires & torque', 'Pneus et couple'), job.torque.length], ['photos', tt('Photos & sign-off', 'Photos et signature'), job.photos.length], ['history', tt('History', 'Historique')]]} />
 
       {tab === 'overview' && (
@@ -101,7 +105,7 @@ export function JobDetail() {
 
       {tab === 'lines' && (
         <Card title={tt('Invoice lines', 'Lignes de facture')} actions={frozen ? <Pill k="approved">{tt('Locked', 'Verrouillée')} · {job.invoiceNo}</Pill> : undefined} className="lines">
-          <div className="tscroll"><table className="t">
+          <div className="tscroll" tabIndex={0}><table className="t">
             <thead><tr><th>{tt('Item', 'Article')}</th><th className="num" style={{ width: 90 }}>{tt('Qty', 'Qté')}</th><th className="num" style={{ width: 130 }}>{tt('Price', 'Prix')}</th><th className="num" style={{ width: 120 }}>{tt('Amount', 'Montant')}</th><th style={{ width: 44 }} /></tr></thead>
             <tbody>{job.lines.map(l => (
               <tr key={l.id}>
@@ -117,7 +121,7 @@ export function JobDetail() {
           {!job.lines.length && <p className="muted">{tt('No lines yet. They appear when the technician records the job, or add them from the price list.', "Aucune ligne. Elles apparaissent quand le technicien enregistre le travail, ou ajoutez-les depuis la liste de prix.")}</p>}
           {!frozen && <div className="row" style={{ marginTop: 12 }}>
             <select value={pick} onChange={e => setPick(e.target.value)} style={{ maxWidth: 360 }}><option value="">{tt('Add from price list…', 'Ajouter depuis la liste…')}</option>{s.prices.map(p => <option key={p.id} value={p.id}>{p.description} · {money(p.priceCents, lang, 2)}</option>)}</select>
-            <button className="btn sm" disabled={!pick} onClick={() => { const p = s.prices.find(x => x.id === pick)!; actions.setLines(job.id, [...job.lines, { id: uid('ln'), priceItemId: p.id, description: p.description, qty: 1, unitPriceCents: p.kind === 'credit' ? -p.priceCents : p.priceCents, taxable: p.taxable }]); setPick(''); }}>{tt('Add', 'Ajouter')}</button>
+            <button className="btn sm" disabled={!pick} onClick={() => { const p = s.prices.find(x => x.id === pick)!; actions.setLines(job.id, [...job.lines, { id: uid('ln'), priceItemId: p.id, description: p.description, qty: 1, unitPriceCents: (p.kind === 'credit' ? -1 : 1) * priceFor(p, s.fleets.find(f => f.id === job.fleetId)), taxable: p.taxable }]); setPick(''); }}>{tt('Add', 'Ajouter')}</button>
           </div>}
           <div className="totals"><span>{tt('Subtotal', 'Sous-total')}</span><b>{money(tot.subtotalCents, lang, 2)}</b>{tot.taxes.map(x => <Fragment key={x.code}><span>{x.label}</span><b>{money(x.amountCents, lang, 2)}</b></Fragment>)}<span className="g">Total</span><b className="g">{money(tot.totalCents, lang, 2)}</b></div>
         </Card>

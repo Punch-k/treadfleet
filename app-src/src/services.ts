@@ -7,16 +7,18 @@ import type { ExtractedJob, Lang, PriceItem } from './domain/types';
 import { localExtract } from './domain/localExtract';
 import { clearChunks, recoverUnfinished, saveChunk } from './audioStore';
 
-export const HOSTED = Boolean(import.meta.env.VITE_SUPABASE_URL);
+export { HOSTED } from './backend/supabase';
+import { HOSTED } from './backend/supabase';
 
 export async function extractJob(input: { transcript?: string; audio?: Blob; lang: Lang; prices: PriceItem[]; accessToken?: string }): Promise<{ transcript: string; extracted: ExtractedJob; source: 'ai' | 'local' }> {
-  if (HOSTED && input.accessToken) {
+  const token = input.accessToken ?? (HOSTED ? (await (await import('./backend/supabase')).sb().auth.getSession()).data.session?.access_token : undefined);
+  if (HOSTED && token) {
     try {
       const fd = new FormData();
       if (input.audio) fd.append('audio', input.audio, 'note.webm');
       if (input.transcript) fd.append('transcript', input.transcript);
       fd.append('lang', input.lang);
-      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/extract-job`, { method: 'POST', headers: { Authorization: `Bearer ${input.accessToken}` }, body: fd });
+      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/extract-job`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
       if (r.ok) { const j = await r.json(); return { transcript: j.transcript, extracted: j.extracted, source: 'ai' }; }
     } catch { /* fall back to the local reader below */ }
   }

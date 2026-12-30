@@ -2,7 +2,7 @@
 // fleet analytics and integrations. Office sees every fleet; a fleet customer sees only its own in the portal.
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Upload, AlertTriangle, PackagePlus, Send, PackageCheck, Plug, CheckCircle2, CircleDashed, Plus } from 'lucide-react';
+import { Download, Upload, AlertTriangle, PackagePlus, PackageCheck, Plug, CheckCircle2, CircleDashed, Plus } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar as RBar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { actions, useStore } from '../store';
 import { useT } from '../i18n';
@@ -11,6 +11,8 @@ import { pmDue } from '../data/seed2';
 import { uid } from '../domain/lines';
 import type { Driver } from '../domain/fleet';
 import { Card, PageHeader, Pill, Tabs, Empty, Drawer, Bar, Stat } from './kit';
+import { VendorsCard, NewPoButton, PoActions } from './Vendors';
+import { HOSTED } from '../backend/supabase';
 
 const csv = (name: string, rows: Array<Array<string | number>>) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = name; a.click(); };
 const DAY = 864e5;
@@ -44,7 +46,7 @@ export function AssetsPage() {
       </div>
       <Card pad={false}>
         <div className="tbar">{picker}<span className="muted small">{tt('Depreciation: straight line to 20% residual at the planned disposal date.', 'Amortissement linéaire jusqu’à 20 % à la date prévue.')}</span></div>
-        <div className="tscroll"><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>VIN</th><th>{tt('Plate', 'Plaque')}</th><th>{tt('Registration', 'Immatriculation')}</th><th>{tt('Warranty', 'Garantie')}</th><th className="num">{tt('Purchase', 'Achat')}</th><th className="num">{tt('Book value', 'Valeur')}</th><th>{tt('Disposal', 'Disposition')}</th><th>{tt('Docs', 'Docs')}</th></tr></thead>
+        <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>VIN</th><th>{tt('Plate', 'Plaque')}</th><th>{tt('Registration', 'Immatriculation')}</th><th>{tt('Warranty', 'Garantie')}</th><th className="num">{tt('Purchase', 'Achat')}</th><th className="num">{tt('Book value', 'Valeur')}</th><th>{tt('Disposal', 'Disposition')}</th><th>{tt('Docs', 'Docs')}</th></tr></thead>
           <tbody>{units.map(u => { const reg = u.regExpires ? Date.parse(u.regExpires) - now : Infinity; return <tr key={u.id}>
             <td><Link to={`/units/${u.id}`}><b>{u.number}</b></Link><div className="muted small">{u.make} {u.year}</div></td><td>{s.fleets.find(f => f.id === u.fleetId)?.name}</td><td className="mono">{u.vin}</td><td className="mono">{u.plate}</td>
             <td>{reg < 0 ? <Pill tone="red">{tt('expired', 'expirée')} {date(u.regExpires)}</Pill> : reg < 30 * DAY ? <Pill tone="amber">{date(u.regExpires)}</Pill> : date(u.regExpires)}</td>
@@ -75,7 +77,7 @@ export function DriversPage() {
       </div>
       <Card pad={false}>
         <div className="tbar">{picker}<span className="muted small">{tt('Score = 100 minus 4 per event (hard braking, speeding, idling, cornering) in the last 30 days. Events come from the connected telematics provider; dashcam clips attach when a camera is connected.', 'Score = 100 moins 4 par événement sur 30 jours.')}</span></div>
-        <div className="tscroll"><table className="t"><thead><tr><th>{tt('Driver', 'Chauffeur')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Unit', 'Unité')}</th><th style={{ width: 160 }}>{tt('Score', 'Score')}</th>{Object.values(EVT).map(([en, fr]) => <th key={en} className="num">{tt(en, fr)}</th>)}<th>{tt('Licence', 'Permis')}</th><th>{tt('Incidents', 'Incidents')}</th></tr></thead>
+        <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Driver', 'Chauffeur')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Unit', 'Unité')}</th><th style={{ width: 160 }}>{tt('Score', 'Score')}</th>{Object.values(EVT).map(([en, fr]) => <th key={en} className="num">{tt(en, fr)}</th>)}<th>{tt('Licence', 'Permis')}</th><th>{tt('Incidents', 'Incidents')}</th></tr></thead>
           <tbody>{list.map(d => { const u = s.units.find(x => x.driverId === d.id); const exp = d.licenceExpires && Date.parse(d.licenceExpires) < Date.now() + 60 * DAY; return <tr key={d.id} className="click" onClick={() => setSel(d)}>
             <td><b>{d.name}</b><div className="muted small">{d.phone}</div></td><td>{s.fleets.find(f => f.id === d.fleetId)?.name}</td><td>{u?.number ?? '—'}</td>
             <td><div className="row tight"><b style={{ width: 26 }}>{d.score}</b><Bar value={d.score} max={100} tone={tone(d.score)} /></div></td>
@@ -129,10 +131,10 @@ export function FuelPage() {
       <Card pad={false}>
         <Tabs value={tab} onChange={setTab} items={[['economy', tt('Economy and cost per km', 'Consommation et coût/km')], ['flags', tt('Flags', 'Alertes'), flags.length], ['all', tt('Transactions', 'Transactions'), fuel.length], ['ifta', tt('IFTA summary', 'Sommaire IFTA')]]} />
         <div className="tbar">{picker}<span className="muted small">{tt('CSV columns: date, unit, litres, amount, odometer, vendor. Direct card feeds (WEX, Comdata, Fleetcor) under Integrations.', 'Colonnes : date, unité, litres, montant, odomètre, fournisseur.')}</span></div>
-        {tab === 'economy' && <div className="tscroll"><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th className="num">km</th><th className="num">L/100 km</th><th className="num">{tt('Fuel', 'Carburant')}</th><th className="num">{tt('Tires and service', 'Pneus et service')}</th><th className="num">{tt('Cost per km', 'Coût/km')}</th></tr></thead>
+        {tab === 'economy' && <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th className="num">km</th><th className="num">L/100 km</th><th className="num">{tt('Fuel', 'Carburant')}</th><th className="num">{tt('Tires and service', 'Pneus et service')}</th><th className="num">{tt('Cost per km', 'Coût/km')}</th></tr></thead>
           <tbody>{[...byUnit].sort((a, b) => b.cpk - a.cpk).map(x => <tr key={x.u.id}><td><b>{x.u.number}</b></td><td>{s.fleets.find(f => f.id === x.u.fleetId)?.name}</td><td className="num">{x.kmRun.toLocaleString()}</td><td className={`num ${x.l100 > 40 ? 'red-t' : ''}`}>{x.l100.toFixed(1)}</td><td className="num">{money(x.cents, lang)}</td><td className="num">{money(x.tire, lang)}</td><td className="num"><b>{money(Math.round(x.cpk), lang, 2)}</b></td></tr>)}</tbody></table></div>}
         {tab === 'flags' && (flags.length ? <table className="t"><tbody>{flags.map(f => <tr key={f.id}><td>{date(f.at)}</td><td><b>{s.units.find(u => u.id === f.unitId)?.number}</b></td><td>{f.vendor} · {f.card}</td><td className="num">{f.litres} L · {money(f.cents, lang, 2)}</td><td className="flag"><AlertTriangle size={13} />{f.flag}</td></tr>)}</tbody></table> : <Empty title={tt('No flags', 'Aucune alerte')} />)}
-        {tab === 'all' && <div className="tscroll"><table className="t"><thead><tr><th>{tt('Date', 'Date')}</th><th>{tt('Unit', 'Unité')}</th><th>{tt('Vendor', 'Fournisseur')}</th><th>{tt('Card', 'Carte')}</th><th className="num">L</th><th className="num">{tt('Amount', 'Montant')}</th><th className="num">{tt('Odometer', 'Odomètre')}</th></tr></thead>
+        {tab === 'all' && <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Date', 'Date')}</th><th>{tt('Unit', 'Unité')}</th><th>{tt('Vendor', 'Fournisseur')}</th><th>{tt('Card', 'Carte')}</th><th className="num">L</th><th className="num">{tt('Amount', 'Montant')}</th><th className="num">{tt('Odometer', 'Odomètre')}</th></tr></thead>
           <tbody>{[...fuel].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200).map(f => <tr key={f.id}><td>{date(f.at)}</td><td>{s.units.find(u => u.id === f.unitId)?.number}</td><td>{f.vendor}</td><td className="mono">{f.card}</td><td className="num">{f.litres}</td><td className="num">{money(f.cents, lang, 2)}</td><td className="num">{f.odometerKm.toLocaleString()}</td></tr>)}</tbody></table></div>}
         {tab === 'ifta' && <div style={{ padding: 14 }}>
           <table className="t"><thead><tr><th>{tt('Jurisdiction', 'Territoire')}</th><th className="num">{tt('Distance (km)', 'Distance (km)')}</th><th className="num">{tt('Fuel bought (L)', 'Carburant acheté (L)')}</th><th className="num">{tt('Fuel used (L)', 'Carburant utilisé (L)')}</th><th className="num">{tt('Net taxable (L)', 'Net imposable (L)')}</th></tr></thead>
@@ -152,19 +154,20 @@ export function PurchasingPage() {
   return (
     <>
       <PageHeader title={tt('Purchasing', 'Achats')} sub={tt('Vendors, their prices and lead times, and purchase orders. Low stock becomes draft POs at the cheapest vendor in one click.', 'Fournisseurs, prix et délais, bons de commande. Le stock bas devient des BC au meilleur prix en un clic.')}
-        actions={<button className="btn primary" disabled={!low.length} onClick={() => { const n = actions.autoPurchaseOrders(); setMsg(tt(`${n} draft purchase order(s) created for ${low.length} low-stock lines`, `${n} bon(s) créé(s)`)); }}><PackagePlus size={16} />{tt(`Reorder low stock (${low.length})`, `Réapprovisionner (${low.length})`)}</button>} />
+        actions={<><NewPoButton /><button className="btn primary" disabled={!low.length} onClick={() => { const n = actions.autoPurchaseOrders(); setMsg(tt(`${n} draft purchase order(s) created for ${low.length} low-stock lines`, `${n} bon(s) créé(s)`)); }}><PackagePlus size={16} />{tt(`Reorder low stock (${low.length})`, `Réapprovisionner (${low.length})`)}</button></>} />
       {msg && <div className="banner good">{msg}</div>}
+      <VendorsCard />
       <Card title={tt('Purchase orders', 'Bons de commande')} pad={false}>
-        {!s.pos.length ? <Empty title={tt('No purchase orders', 'Aucun bon')} /> : <div className="tscroll"><table className="t"><thead><tr><th>PO</th><th>{tt('Vendor', 'Fournisseur')}</th><th>{tt('Created', 'Créé')}</th><th>{tt('Lines', 'Lignes')}</th><th className="num">{tt('Total cost', 'Coût total')}</th><th>{tt('Status', 'Statut')}</th><th /></tr></thead>
+        {!s.pos.length ? <Empty title={tt('No purchase orders', 'Aucun bon')} /> : <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>PO</th><th>{tt('Vendor', 'Fournisseur')}</th><th>{tt('Created', 'Créé')}</th><th>{tt('Lines', 'Lignes')}</th><th className="num">{tt('Total cost', 'Coût total')}</th><th>{tt('Status', 'Statut')}</th><th /></tr></thead>
           <tbody>{s.pos.map(p => <tr key={p.id}><td className="mono">PO-{p.number}{p.auto && <span className="muted small"> · auto</span>}</td><td>{s.vendors.find(v => v.id === p.vendorId)?.name}</td><td>{date(p.createdAt)}</td>
             <td className="wrap small">{p.lines.map(l => `${l.qty} × ${item(l.priceItemId)?.description} → ${l.location}`).join('; ')}</td>
             <td className="num">{money(p.lines.reduce((a, l) => a + l.qty * l.costCents, 0), lang, 2)}</td>
             <td><Pill tone={p.status === 'received' ? 'green' : p.status === 'sent' ? 'blue' : 'grey'}>{{ draft: tt('Draft', 'Brouillon'), sent: tt('Sent', 'Envoyé'), received: tt('Received', 'Reçu') }[p.status]}</Pill></td>
-            <td>{p.status === 'draft' && <a className="btn sm" href={`mailto:${s.vendors.find(v => v.id === p.vendorId)?.email}?subject=${encodeURIComponent(`PO-${p.number} from ${s.company?.name}`)}`} onClick={() => actions.setPoStatus(p.id, 'sent')}><Send size={14} />{tt('Send', 'Envoyer')}</a>}
+            <td className="row tight"><PoActions po={p} />{p.status === 'draft' && !HOSTED && <button className="btn sm" onClick={() => actions.setPoStatus(p.id, 'sent')}>{tt('Mark sent', 'Marquer envoyé')}</button>}
               {p.status === 'sent' && <button className="btn sm" onClick={() => actions.setPoStatus(p.id, 'received')}><PackageCheck size={14} />{tt('Receive into stock', 'Recevoir en stock')}</button>}</td></tr>)}</tbody></table></div>}
       </Card>
       <Card title={tt('Vendor price comparison', 'Comparaison des prix')} pad={false}>
-        <div className="tscroll"><table className="t"><thead><tr><th>{tt('Item', 'Article')}</th><th className="num">{tt('Your sell price', 'Prix de vente')}</th>{s.vendors.map(v => <th key={v.id} className="num">{v.name}<div className="muted small">{v.leadDays} {tt('day lead', 'j de délai')}</div></th>)}</tr></thead>
+        <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Item', 'Article')}</th><th className="num">{tt('Your sell price', 'Prix de vente')}</th>{s.vendors.map(v => <th key={v.id} className="num">{v.name}<div className="muted small">{v.leadDays} {tt('day lead', 'j de délai')}</div></th>)}</tr></thead>
           <tbody>{s.prices.filter(p => p.kind === 'tire').map(p => { const costs = s.vendors.map(v => v.prices[p.id]).filter(x => x != null); const best = Math.min(...costs); return <tr key={p.id}><td>{p.description}</td><td className="num">{money(p.priceCents, lang, 2)}</td>
             {s.vendors.map(v => <td key={v.id} className="num">{v.prices[p.id] != null ? <span className={v.prices[p.id] === best ? 'best' : ''}>{money(v.prices[p.id], lang, 2)}<span className="muted small"> · {Math.round((1 - v.prices[p.id] / p.priceCents) * 100)}%</span></span> : <span className="muted">—</span>}</td>)}</tr>; })}</tbody></table></div>
       </Card>
@@ -213,7 +216,7 @@ export function FleetAnalyticsPage() {
         </Card>
       </div>
       <Card title={tt('Units by downtime', 'Unités par immobilisation')} pad={false}>
-        <div className="tscroll"><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th className="num">{tt('Road calls', 'Dépannages')}</th><th className="num">{tt('Downtime', 'Immobilisation')}</th><th className="num">{tt('Spend', 'Dépenses')}</th><th className="num">{tt('PM overdue', 'PM en retard')}</th></tr></thead>
+        <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th className="num">{tt('Road calls', 'Dépannages')}</th><th className="num">{tt('Downtime', 'Immobilisation')}</th><th className="num">{tt('Spend', 'Dépenses')}</th><th className="num">{tt('PM overdue', 'PM en retard')}</th></tr></thead>
           <tbody>{[...rows].sort((a, b) => b.downH - a.downH).slice(0, 15).map(r => <tr key={r.u.id}><td><Link to={`/units/${r.u.id}`}><b>{r.u.number}</b></Link></td><td>{s.fleets.find(f => f.id === r.u.fleetId)?.name}</td><td className="num">{r.roadCalls}</td><td className="num">{r.downH.toFixed(1)} h</td><td className="num">{money(r.spend, lang)}</td><td className="num">{r.pmOver || '—'}</td></tr>)}</tbody></table></div>
       </Card>
     </>

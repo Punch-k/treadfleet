@@ -8,22 +8,30 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:functions": "cd supabase/functions && deno check --node-modules-dir=none invite-member/index.ts stripe-connect/index.ts stripe-webhook/index.ts send-invoice/index.ts extract-job/index.ts qbo-connect/index.ts qbo-sync/index.ts sms/index.ts sms-inbound/index.ts send-po/index.ts push-notify/index.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.78.0",
     "maplibre-gl": "^5.24.1",
+    "pdf-lib": "1.17.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^6.30.1",
-    "recharts": "^3.11.0"
+    "react-router-dom": "7.18.8",
+    "recharts": "^3.11.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@electric-sql/pglite": "^0.5.17",
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "1.66.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
+    "deno": "2.9.10",
     "eslint": "^9.25.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",
@@ -31,6 +39,6 @@
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.30.1",
     "vite": "^6.3.5",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.12"
   }
 }

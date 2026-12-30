@@ -1,3 +1,7 @@
+import { PeopleAccess } from './People';
+import { PaymentsCard, QuickBooksCard } from './Payments';
+import { AppHealthCard, TextsCard } from './Texts';
+import { HOSTED } from '../backend/supabase';
 import { useRef, useState } from 'react';
 import { Plus, Upload, Phone } from 'lucide-react';
 import { actions, useStore } from '../store';
@@ -17,6 +21,7 @@ export function TeamPage() {
   return (
     <>
       <PageHeader title={tt('Team', 'Équipe')} sub={tt('Technicians, their trucks and skills. Each one signs in to the tech app on their phone.', "Techniciens, camions et compétences. Chacun se connecte à l'appli sur son téléphone.")} actions={<button className="btn primary" onClick={() => setEdit({ id: uid('t'), name: '', phone: '', truck: '', color: '#2f6fd6', skills: ['road_call'], status: 'available', lat: 43.6, lng: -79.65, shiftStart: '07:00', shiftEnd: '17:00' })}><Plus size={16} />{tt('Add technician', 'Ajouter un technicien')}</button>} />
+      {HOSTED && <PeopleAccess />}
       <div className="team">{s.techs.map(t => (
         <Card key={t.id}>
           <div className="row"><Avatar name={t.name} color={t.color} size={44} /><div className="grow"><b style={{ fontSize: 16 }}>{t.name}</b><div className="muted small">{t.truck} · {t.shiftStart}–{t.shiftEnd}</div></div><Pill k={t.status} /></div>
@@ -50,7 +55,7 @@ export function PricesPage() {
       {msg && <p className="pill green">{msg}</p>}
       <Tabs value={kind} onChange={setKind} items={[['all', tt('All', 'Tous'), s.prices.length], ...(['tire', 'labour', 'service', 'fee', 'credit'] as const).map(k => [k, st(k), s.prices.filter(x => x.kind === k).length] as [PriceItem['kind'], string, number])]} />
       <div className="filters"><SearchBox value={q} onChange={setQ} placeholder={tt('Code, description, size', 'Code, description, dimension')} /></div>
-      <Card pad={false}><div className="tscroll"><table className="t">
+      <Card pad={false}><div className="tscroll" tabIndex={0}><table className="t">
         <thead><tr><th>{tt('Code', 'Code')}</th><th>{tt('Description', 'Description')}</th><th>{tt('Size', 'Dimension')}</th><th className="num">{tt('Price', 'Prix')}</th><th>{tt('Words techs use', 'Mots des techniciens')}</th></tr></thead>
         <tbody>{list.map(x => <tr key={x.id} className="click" onClick={() => setP(x)}><td className="mono small">{x.code}</td><td><b>{x.description}</b><div className="muted small">{st(x.kind)}</div></td><td>{x.size}</td><td className="num">{x.kind === 'credit' ? '−' : ''}{money(x.priceCents, lang, 2)}{x.unit !== 'each' ? <span className="muted small"> / {x.unit === 'hour' ? 'h' : tt('job', 'travail')}</span> : null}</td><td className="muted small">{x.aliases.join(', ')}</td></tr>)}</tbody>
       </table></div></Card>
@@ -85,6 +90,10 @@ export function SettingsPage() {
     <>
       <PageHeader title={tt('Settings', 'Paramètres')} />
       <div className="grid-2">
+        {HOSTED && <PaymentsCard />}
+        {HOSTED && <QuickBooksCard />}
+        {HOSTED && <TextsCard />}
+        {HOSTED && <AppHealthCard />}
         <Card title={tt('Company', 'Entreprise')}>
           <div className="grid2">
             <label className="f">{tt('Company name', "Nom de l'entreprise")}<input value={c.name} onChange={e => up({ name: e.target.value })} /></label>
@@ -109,13 +118,13 @@ export function SettingsPage() {
           </Card>
           <Card title={tt('Connections', 'Connexions')}>
             <div className="conn"><span><b>QuickBooks Online</b><span className="muted small block">{tt('CSV export today; direct sync in the pilot release.', 'Export CSV aujourd’hui; synchronisation directe dans la version pilote.')}</span></span><Pill tone="grey">{tt('Planned', 'Prévu')}</Pill></div>
-            <div className="conn"><span><b>{tt('SMS to drivers', 'Textos aux chauffeurs')}</b><span className="muted small block">{tt('Re-torque reminders and job updates.', 'Rappels de resserrage et mises à jour.')}</span></span><Pill tone="grey">{tt('Planned', 'Prévu')}</Pill></div>
+            <div className="conn"><span><b>{tt('SMS to drivers', 'Textos aux chauffeurs')}</b><span className="muted small block">{tt('Re-torque reminders and job updates.', 'Rappels de resserrage et mises à jour.')}</span></span><Pill tone={HOSTED ? 'green' : 'grey'}>{HOSTED ? tt('Available', 'Disponible') : tt('Hosted plan', 'Version hébergée')}</Pill></div>
             <div className="conn"><span><b>{tt('AI voice reader', 'Lecteur vocal IA')}</b><span className="muted small block">{tt('Built-in reader in demo; AI reader when hosted.', 'Lecteur intégré en démo; lecteur IA une fois hébergé.')}</span></span><Pill tone="amber">{tt('Demo', 'Démo')}</Pill></div>
           </Card>
-          <Card title={tt('Demo data', 'Données démo')}>
+          {!HOSTED && <Card title={tt('Demo data', 'Données démo')}>
             <div className="row"><button className="btn" onClick={() => actions.loadDemo()}>{tt('Reload sample shop', "Recharger l'atelier exemple")}</button>
               <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={() => { if (sure) { actions.reset(); setSure(false); } else setSure(true); }}>{sure ? tt('Click again to erase everything in this browser', 'Cliquez encore pour tout effacer') : tt('Start empty', 'Partir de zéro')}</button></div>
-          </Card>
+          </Card>}
         </div>
       </div>
     </>

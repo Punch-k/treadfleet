@@ -4,6 +4,7 @@ import type { Province } from './tax';
 export type Lang = 'en' | 'fr';
 
 export interface Company {
+  stripeConnected?: boolean; stripeChargesEnabled?: boolean;   // read-only, set by the Stripe connection
   id: string;
   name: string;
   province: Province;
@@ -30,6 +31,12 @@ export interface Fleet {
   /** Optional pattern a PO must match, e.g. "^WB-\\d+$". */
   poPattern?: string;
   notes?: string;
+  /** Days to pay (Net N). */
+  termsDays?: number;
+  /** National-account contract prices: price item id -> cents (overrides the list price for this fleet). */
+  contractPrices?: Record<string, number>;
+  /** 'monthly' = the fleet gets one statement a month (invoices still go out per job for their records). */
+  billing?: 'per_job' | 'monthly';
 }
 
 export type ItemKind = 'tire' | 'labour' | 'service' | 'fee' | 'credit';
@@ -124,6 +131,9 @@ export interface Job {
   paidAt?: string;
   dueAt?: string;               // payment due date (sentAt + fleet terms)
   history: Array<{ at: string; who: string; what: string }>;
+  /** tires taken off / put on, by position (DOT codes kept even if the tire is later scrapped) */
+  tireChanges?: import('./tires').TireChange[];
+  payUrl?: string;              // card payment link (server-created, Stripe)
   // v2 scheduling and field data
   unitId?: string;
   priority?: 'urgent' | 'high' | 'normal';

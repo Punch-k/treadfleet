@@ -11,6 +11,8 @@ import { QuotesPage, QuoteDetail } from './ui/Quotes';
 import { FleetsPage, FleetDetail, UnitsPage, UnitDetail } from './ui/Fleets';
 import { InvoicesPage, InvoiceView } from './ui/Money';
 import { InventoryPage } from './ui/Inventory';
+import { TiresPage } from './ui/Tires';
+function PortalTires() { const f = useStore(s => s.portalFleetId); return <TiresPage fleetId={f} />; }
 import { ReportsPage, CompliancePage } from './ui/Insights';
 import { TeamPage, PricesPage, SettingsPage } from './ui/Admin';
 import { ValuePage } from './ui/Value';
@@ -42,6 +44,7 @@ export default function App() {
       <Route path="/fuel" element={<FuelPage />} />
       <Route path="/fleet-analytics" element={<FleetAnalyticsPage />} />
       <Route path="/units" element={<PortalUnits />} />
+      <Route path="/tires" element={<PortalTires />} />
       <Route path="/units/:id" element={<PortalUnit />} />
       <Route path="/approvals" element={<PortalApprovals />} />
       <Route path="/request" element={<PortalRequest />} />
@@ -73,6 +76,7 @@ export default function App() {
           <Route path="/fleets" element={<FleetsPage />} />
           <Route path="/fleets/:id" element={<FleetDetail />} />
           <Route path="/units" element={<UnitsPage />} />
+          <Route path="/tires" element={<TiresPage />} />
           <Route path="/units/:id" element={<UnitDetail />} />
           <Route path="/invoices" element={<InvoicesPage />} />
           <Route path="/inventory" element={<InventoryPage />} />

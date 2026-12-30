@@ -1,12 +1,14 @@
+import { downloadInvoicePdf, toInvoiceDoc } from '../domain/invoiceDoc';
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Printer, Mail, CheckCheck, Download } from 'lucide-react';
+import { ArrowLeft, Printer, Mail, CheckCheck, Download, FileDown } from 'lucide-react';
 import { actions, useStore } from '../store';
 import { useT } from '../i18n';
 import { aging, invStatus, jobTotal, money, type InvStatus } from '../data/selectors';
 import { blockers, lineTotal, totals } from '../domain/invoice';
 import { positionLabel } from '../domain/lines';
 import { Card, PageHeader, Pill, Tabs, SearchBox, Stat, Empty } from './kit';
+import { AccountingExport } from './AccountingExport';
 
 export function InvoicesPage() {
   const { tt, lang, date } = useT(); const nav = useNavigate(); const s = useStore(x => x);
@@ -17,14 +19,11 @@ export function InvoicesPage() {
   const ag = aging(s);
   const c = (k: InvStatus) => s.jobs.filter(j => invStatus(j) === k).length;
   const approvable = picked.filter(id => { const j = s.jobs.find(x => x.id === id); return j && j.status === 'review' && !blockers(j, fleet(j.fleetId)).length; });
-  const exportCsv = () => {
-    const out = [['invoice', 'job', 'status', 'fleet', 'unit', 'po', 'approved', 'due', 'subtotal', 'tax', 'total']].concat(rows.map(({ j, st }) => { const t = totals(j); return [j.invoiceNo ?? '', String(j.number), st!, fleet(j.fleetId)?.name ?? '', j.unit ?? '', j.po ?? '', j.approvedAt?.slice(0, 10) ?? '', j.dueAt?.slice(0, 10) ?? '', (t.subtotalCents / 100).toFixed(2), ((t.totalCents - t.subtotalCents) / 100).toFixed(2), (t.totalCents / 100).toFixed(2)]; }));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.map(r => r.map(v => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'invoices.csv'; a.click();
-  };
+  const [exp, setExp] = useState(false);
   return (
     <>
       <PageHeader title={tt('Invoices', 'Factures')} sub={tt('Approve, send and collect. Every invoice carries the PO, unit and torque record.', 'Approuvez, envoyez et encaissez. Chaque facture porte le BC, l’unité et le registre de couple.')}
-        actions={<><button className="btn" onClick={exportCsv}><Download size={16} />{tt('Export for QuickBooks (CSV)', 'Exporter pour QuickBooks (CSV)')}</button>{approvable.length > 0 && <button className="btn primary" onClick={() => { approvable.forEach(actions.approve); setPicked([]); }}><CheckCheck size={16} />{tt(`Approve ${approvable.length}`, `Approuver ${approvable.length}`)}</button>}</>} />
+        actions={<><button className="btn" onClick={() => setExp(true)}><Download size={16} />{tt('Export for accounting', 'Exporter vers la comptabilité')}</button>{approvable.length > 0 && <button className="btn primary" onClick={() => { approvable.forEach(actions.approve); setPicked([]); }}><CheckCheck size={16} />{tt(`Approve ${approvable.length}`, `Approuver ${approvable.length}`)}</button>}</>} />
       <div className="stats">
         <Stat label={tt('Current', 'Courant')} value={money(ag.current, lang)} tone="good" />
         <Stat label={tt('1–30 days late', '1–30 jours de retard')} value={money(ag.d1_30, lang)} tone="warn" onClick={() => setSp({ f: 'overdue' })} />
@@ -34,17 +33,18 @@ export function InvoicesPage() {
       <Tabs value={tab} onChange={v => setSp(v === 'all' ? {} : { f: v })} items={[['all', tt('All', 'Toutes')], ['to_approve', tt('To approve', 'À approuver'), c('to_approve')], ['approved', tt('Ready to send', 'Prêtes à envoyer'), c('approved')], ['sent', tt('Sent', 'Envoyées'), c('sent')], ['overdue', tt('Overdue', 'En retard'), c('overdue')], ['paid', tt('Paid', 'Payées'), c('paid')]]} />
       <div className="filters"><SearchBox value={q} onChange={setQ} placeholder={tt('Invoice, job, PO, fleet', 'Facture, travail, BC, flotte')} /></div>
       <Card pad={false}>
-        {!rows.length ? <Empty title={tt('No invoices here', 'Aucune facture ici')} /> : <div className="tscroll"><table className="t">
+        {!rows.length ? <Empty title={tt('No invoices here', 'Aucune facture ici')} /> : <div className="tscroll" tabIndex={0}><table className="t">
           <thead><tr><th style={{ width: 32 }} /><th>{tt('Invoice', 'Facture')}</th><th>{tt('Status', 'Statut')}</th><th>{tt('Fleet', 'Flotte')}</th><th>PO</th><th>{tt('Approved', 'Approuvée')}</th><th>{tt('Due', 'Échéance')}</th><th className="num">Total</th></tr></thead>
           <tbody>{rows.slice(0, 250).map(({ j, st }) => (
             <tr key={j.id} className="click" onClick={() => nav(j.invoiceNo ? `/jobs/${j.id}/invoice` : `/jobs/${j.id}`)}>
-              <td onClick={e => e.stopPropagation()}>{st === 'to_approve' && <input type="checkbox" checked={picked.includes(j.id)} onChange={e => setPicked(p => e.target.checked ? [...p, j.id] : p.filter(x => x !== j.id))} />}</td>
+              <td onClick={e => e.stopPropagation()}>{st === 'to_approve' && <input type="checkbox" aria-label={`${tt('Select', 'Sélectionner')} ${j.invoiceNo ?? j.number}`} checked={picked.includes(j.id)} onChange={e => setPicked(p => e.target.checked ? [...p, j.id] : p.filter(x => x !== j.id))} />}</td>
               <td className="mono">{j.invoiceNo ?? <span className="muted">{tt('Job', 'Travail')} {j.number}</span>}</td><td><Pill k={st!} /></td><td>{fleet(j.fleetId)?.name}<div className="muted small">{j.unit}</div></td>
               <td className="mono small">{j.po || <span className="red-t">{fleet(j.fleetId)?.poRequired ? tt('missing', 'manquant') : '—'}</span>}</td>
               <td>{date(j.approvedAt)}</td><td>{date(j.dueAt)}</td><td className="num">{money(jobTotal(j), lang, 2)}</td>
             </tr>))}</tbody>
         </table></div>}
       </Card>
+      <AccountingExport open={exp} onClose={() => setExp(false)} />
     </>
   );
 }
@@ -60,7 +60,7 @@ export function InvoiceView() {
     <>
       <div className="row no-print" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
         <Link className="crumb" to={`/jobs/${job.id}`}><ArrowLeft size={14} />{tt('Job', 'Travail')} {job.number}</Link>
-        <div className="row">{st && <Pill k={st} />}{fleet?.apEmail && <a className="btn" href={`mailto:${fleet.apEmail}?subject=${subject}`}><Mail size={16} />{tt('Email to fleet', 'Envoyer à la flotte')}</a>}<button className="btn primary" onClick={() => print()}><Printer size={16} />{tt('Print or save PDF', 'Imprimer ou PDF')}</button></div>
+        <div className="row">{st && <Pill k={st} />}{fleet?.apEmail && <a className="btn" href={`mailto:${fleet.apEmail}?subject=${subject}`}><Mail size={16} />{tt('Email to fleet', 'Envoyer à la flotte')}</a>}{job.payUrl && !job.paidAt && <a className="btn" href={job.payUrl} target="_blank" rel="noreferrer">{tt('Pay by card', 'Payer par carte')}</a>}<button className="btn" onClick={() => print()}><Printer size={16} />{tt('Print', 'Imprimer')}</button><button className="btn primary" onClick={() => void downloadInvoicePdf(toInvoiceDoc(job, company, fleet, lang === 'fr' ? 'fr' : 'en', s.payments, job.paidAt ? undefined : job.payUrl), `${job.invoiceNo ?? `job-${job.number}`}.pdf`)}><FileDown size={16} />{tt('Download PDF', 'Télécharger le PDF')}</button></div>
       </div>
       <div className="invoice">
         <div className="hdr">

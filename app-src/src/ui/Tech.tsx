@@ -6,6 +6,9 @@ import { actions, useStore } from '../store';
 import { useT, useStatus } from '../i18n';
 import { extractJob, fileToDataUrl, useRecorder } from '../services';
 import { linesFromExtraction, positionLabel } from '../domain/lines';
+import { priceListFor } from '../domain/accounts';
+import { TextButtons } from './Texts';
+import { PushAlerts } from './PushAlerts';
 import { torqueFromExtraction, DEFAULT_RETORQUE_KM } from '../domain/torque';
 import { checkTorque } from '../domain/specs';
 import { posKey } from '../domain/fleet';
@@ -13,6 +16,7 @@ import { SAMPLE_NOTE } from '../sample';
 import { Pill, Avatar, Tread } from './kit';
 import { WheelDiagram, TreadLegend } from './WheelDiagram';
 import { TimerBar, PartScanner, UnitInfo } from './TechExtras';
+import { TireChangePanel } from './TireChange';
 import type { Job } from '../domain/types';
 import { Fragment } from 'react';
 import { Send, Mail, Building2 } from 'lucide-react';
@@ -108,7 +112,7 @@ export function TechJob() {
     const { transcript, extracted } = await extractJob({ transcript: r.transcript, audio: r.audio, lang, prices: s.prices });
     actions.updateJob(job.id, {
       transcript, extracted, unit: job.unit || extracted.unit,
-      lines: linesFromExtraction(extracted, s.prices, lang),
+      lines: linesFromExtraction(extracted, priceListFor(s.prices, s.fleets.find(f => f.id === job.fleetId)), lang),
       torque: torqueFromExtraction(extracted, job.techName, new Date().toISOString(), s.company?.retorqueKm ?? DEFAULT_RETORQUE_KM),
       status: 'recorded',
     }, 'voice note recorded');
@@ -140,6 +144,7 @@ export function TechJob() {
       {/* Step 1: start */}
       <section className={`step ${started ? 'ok' : 'now'}`}>
         <h2><span className="sn">1</span>{tt('Arrive and start', 'Arriver et commencer')}</h2>
+        {!started && <TextButtons jobId={job.id} to="fleet" kinds={['on_the_way']} />}
         {started ? <p className="muted">{tt('Started', 'Commencé')} {new Date(job.startedAt!).toLocaleTimeString()}</p>
           : <button className="btn primary xl" onClick={() => { actions.updateJob(job.id, { startedAt: new Date().toISOString(), status: job.status === 'new' ? 'dispatched' : job.status }, 'arrived and started'); if (job.techName) actions.startTimer(job.id, job.techName, 'Set-up and safety'); }}><Play size={18} />{tt('Start job', 'Commencer le travail')}</button>}
       </section>
@@ -193,11 +198,12 @@ export function TechJob() {
 
       {/* Step 4: tread readings */}
       {unit && started && <section className="step">
-        <h2><span className="sn">4</span>{tt('Tread readings (optional)', 'Lectures d’usure (facultatif)')}</h2>
-        <p className="muted small">{tt('Tap a tire, then its tread depth. The fleet sees it in its portal.', 'Touchez un pneu, puis sa profondeur. La flotte la voit dans son portail.')}</p>
-        <WheelDiagram config={unit.config} tires={unit.tires} selected={selPos} onSelect={k => setSelPos(k)} highlight={job.torque.map(t => posKey(t.position))} />
+        <h2><span className="sn">4</span>{tt('Tires: tread and changes', 'Pneus : usure et changements')}</h2>
+        <p className="muted small">{tt('Tap a tire: enter its tread, or record a tire change by DOT code. The fleet sees both in its portal.', 'Touchez un pneu : entrez son usure ou notez un changement par code DOT. La flotte voit les deux.')}</p>
+        <WheelDiagram config={unit.config} tires={unit.tires} selected={selPos} onSelect={k => setSelPos(k)} highlight={[...job.torque.map(t => posKey(t.position)), ...(job.tireChanges ?? []).map(c => c.posKey)]} />
         <TreadLegend />
         {selPos && <div className="tread-pad"><b>{selPos}</b><div className="tread-keys">{[2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 24].map(v => <button key={v} className={unit.tires[selPos]?.tread32 === v ? 'on' : ''} onClick={() => recordTread(selPos, v)}>{v}</button>)}</div><span className="muted small">/32</span></div>}
+        <TireChangePanel key={selPos} job={job} unit={unit} pos={selPos} />
       </section>}
 
       {/* Step 5: photos */}
@@ -297,6 +303,7 @@ export function TechMe() {
         <label className="f">{tt('Signed in as', 'Connecté en tant que')}<select value={me.id} onChange={e => actions.setTech(e.target.value)}>{s.techs.map(t => <option key={t.id} value={t.id}>{t.name} · {t.truck}</option>)}</select></label>
         <label className="f">{tt('Language', 'Langue')}<select value={lang} onChange={e => actions.setLang(e.target.value as 'en' | 'fr')}><option value="en">English</option><option value="fr">Français</option></select></label>
       </div>
+      <PushAlerts />
       <p className="muted small center">{tt('Parts used come off your truck stock automatically when an invoice is sent.', 'Les pièces utilisées sortent du stock du camion à l’envoi de la facture.')}</p>
     </div>
   );

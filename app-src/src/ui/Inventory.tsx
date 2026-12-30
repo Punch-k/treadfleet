@@ -3,6 +3,7 @@ import { ArrowRightLeft, PackagePlus } from 'lucide-react';
 import { actions, useStore } from '../store';
 import { useT } from '../i18n';
 import { money } from '../data/selectors';
+import { StockImportButton } from './StockImport';
 import { Card, PageHeader, Pill, Tabs, Stat, Drawer } from './kit';
 
 export function InventoryPage() {
@@ -19,7 +20,7 @@ export function InventoryPage() {
   return (
     <>
       <PageHeader title={tt('Inventory', 'Inventaire')} sub={tt('Tires in the shop and on every service truck, plus casings on their way to credit.', "Pneus à l'atelier et dans chaque camion, plus les carcasses en route vers un crédit.")}
-        actions={<button className="btn" onClick={() => setMv({ priceItemId: tires[0]?.id ?? '', from: 'Shop', to: locations.find(l => l !== 'Shop') ?? 'Shop', qty: 1 })}><ArrowRightLeft size={16} />{tt('Move stock', 'Déplacer du stock')}</button>} />
+        actions={<><StockImportButton /><button className="btn" onClick={() => setMv({ priceItemId: tires[0]?.id ?? '', from: 'Shop', to: locations.find(l => l !== 'Shop') ?? 'Shop', qty: 1 })}><ArrowRightLeft size={16} />{tt('Move stock', 'Déplacer du stock')}</button></>} />
       <div className="stats">
         <Stat label={tt('Stock value (at price list)', 'Valeur du stock (prix liste)')} value={money(value, lang)} />
         <Stat label={tt('Below minimum', 'Sous le minimum')} value={low.length} tone={low.length ? 'warn' : 'good'} />
@@ -27,7 +28,7 @@ export function InventoryPage() {
         <Stat label={tt('Casing credits received', 'Crédits de carcasse reçus')} value={money(casingCredit, lang)} tone="good" />
       </div>
       <Tabs value={tab} onChange={setTab} items={[['stock', tt('Stock by location', 'Stock par emplacement')], ['casings', tt('Casings', 'Carcasses'), casingPending], ['moves', tt('Movements', 'Mouvements')]]} />
-      {tab === 'stock' && <Card pad={false}><div className="tscroll"><table className="t">
+      {tab === 'stock' && <Card pad={false}><div className="tscroll" tabIndex={0}><table className="t">
         <thead><tr><th>{tt('Tire', 'Pneu')}</th><th>{tt('Size', 'Dimension')}</th>{locations.map(l => <th key={l} className="num">{l}</th>)}<th className="num">Total</th></tr></thead>
         <tbody>{tires.map(p => (
           <tr key={p.id}><td><b>{p.description}</b><div className="muted small mono">{p.code}</div></td><td>{p.size}</td>
@@ -37,7 +38,7 @@ export function InventoryPage() {
       </table></div>
         {low.length > 0 && <div className="reorder"><PackagePlus size={16} /><span>{tt('Suggested reorder:', 'Commande suggérée :')} {low.map(x => `${x.min - x.qty} × ${s.prices.find(p => p.id === x.priceItemId)?.size} (${x.location})`).join(' · ')}</span></div>}
       </Card>}
-      {tab === 'casings' && <Card pad={false}><div className="tscroll"><table className="t">
+      {tab === 'casings' && <Card pad={false}><div className="tscroll" tabIndex={0}><table className="t">
         <thead><tr><th>{tt('Size', 'Dimension')}</th><th>{tt('From', 'Provenance')}</th><th>{tt('Status', 'Statut')}</th><th>{tt('Removed', 'Retirée')}</th><th>{tt('Retreader', 'Rechapeur')}</th><th className="num">{tt('Credit', 'Crédit')}</th><th /></tr></thead>
         <tbody>{[...s.casings].sort((a, b) => b.removedAt.localeCompare(a.removedAt)).slice(0, 120).map(c => (
           <tr key={c.id}><td>{c.size}</td><td>{s.fleets.find(f => f.id === c.fleetId)?.name} · {c.fromUnit}</td><td><Pill k={c.status} /></td><td>{date(c.removedAt)}</td><td>{c.retreader ?? '—'}</td><td className="num">{c.creditCents ? money(c.creditCents, lang, 2) : '—'}</td>

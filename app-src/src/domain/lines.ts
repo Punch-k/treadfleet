@@ -2,7 +2,9 @@
 import type { ExtractedJob, JobLine, PriceItem, WheelPosition, Lang } from './types';
 
 let seq = 0;
-export const uid = (p = 'id') => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+// Hosted mode needs database UUIDs; demo ids stay short and readable.
+const useUuid = Boolean(import.meta.env?.VITE_SUPABASE_URL) && typeof crypto !== 'undefined' && 'randomUUID' in crypto;
+export const uid = (p = 'id') => (useUuid ? crypto.randomUUID() : `${p}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`);
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 

@@ -45,7 +45,7 @@ function PmTab() {
         <button className="btn sm primary" disabled={!sameUnit} title={tt('Pick tasks on one unit', 'Choisissez des tâches d’une même unité')} onClick={() => { const j = actions.pmToJob(picked); setPicked([]); if (j) nav(`/jobs/${j}`); }}><Wrench size={14} />{tt('Create shop work order', 'Créer un bon d’atelier')}</button>
       </div>
       {!rows.length ? <Empty icon={<CheckCircle2 size={28} />} title={tt('Nothing due', 'Rien à faire')}>{tt('Every PM task is more than 15% away from due.', 'Toutes les tâches sont loin de l’échéance.')}</Empty> :
-        <div className="tscroll"><table className="t"><thead><tr><th /><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Task', 'Tâche')}</th><th>{tt('Interval', 'Intervalle')}</th><th style={{ width: 160 }}>{tt('Progress', 'Progression')}</th><th>{tt('Due', 'Échéance')}</th><th /></tr></thead>
+        <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th /><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Task', 'Tâche')}</th><th>{tt('Interval', 'Intervalle')}</th><th style={{ width: 160 }}>{tt('Progress', 'Progression')}</th><th>{tt('Due', 'Échéance')}</th><th /></tr></thead>
           <tbody>{rows.slice(0, 200).map(({ p, u, d }) => <tr key={p.id}>
             <td><input type="checkbox" checked={picked.includes(p.id)} onChange={e => setPicked(e.target.checked ? [...picked, p.id] : picked.filter(x => x !== p.id))} /></td>
             <td><Link to={`/units/${u.id}`}><b>{u.number}</b></Link></td><td>{s.fleets.find(f => f.id === u.fleetId)?.name}</td><td>{p.task}</td>
@@ -79,7 +79,7 @@ export function DvirList({ list, canConvert }: { list: Dvir[]; canConvert: boole
   const { tt, date, time } = useT(); const nav = useNavigate(); const s = useStore(x => x);
   const [open, setOpen] = useState<string>();
   return (
-    <div className="tscroll"><table className="t"><thead><tr><th>{tt('When', 'Quand')}</th><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Driver', 'Chauffeur')}</th><th>{tt('Result', 'Résultat')}</th><th /></tr></thead>
+    <div className="tscroll" tabIndex={0}><table className="t"><thead><tr><th>{tt('When', 'Quand')}</th><th>{tt('Unit', 'Unité')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Driver', 'Chauffeur')}</th><th>{tt('Result', 'Résultat')}</th><th /></tr></thead>
       <tbody>{list.slice(0, 150).map(d => { const u = s.units.find(x => x.id === d.unitId); const bad = d.items.filter(i => !i.ok); return [
         <tr key={d.id} className="click" onClick={() => setOpen(open === d.id ? undefined : d.id)}>
           <td>{date(d.at)} {time(d.at)}</td><td><b>{u?.number}</b></td><td>{s.fleets.find(f => f.id === d.fleetId)?.name}</td><td>{d.driver}</td>

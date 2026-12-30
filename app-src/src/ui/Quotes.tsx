@@ -38,7 +38,7 @@ export function QuotesPage() {
       <Card pad={false}>
         <Tabs value={tab} onChange={setTab} items={[['all', tt('All', 'Tous'), s.quotes.length], ['draft', tt('Draft', 'Brouillon')], ['sent', tt('Waiting', 'En attente')], ['approved', tt('Approved', 'Approuvés')], ['declined', tt('Declined', 'Refusés')]]} />
         {!list.length ? <Empty icon={<FileText size={28} />} title={tt('No quotes here', 'Aucun devis')}>{tt('Create one from the price list, or from a defect found on a job.', 'Créez-en un depuis la liste de prix ou un défaut trouvé sur un travail.')}</Empty> : (
-          <div className="tscroll"><table className="t">
+          <div className="tscroll" tabIndex={0}><table className="t">
             <thead><tr><th>#</th><th>{tt('Quote', 'Devis')}</th><th>{tt('Fleet', 'Flotte')}</th><th>{tt('Unit', 'Unité')}</th><th>{tt('Status', 'Statut')}</th><th>{tt('Created', 'Créé')}</th><th className="num">Total</th></tr></thead>
             <tbody>{list.map(q => <tr key={q.id} className="click" onClick={() => nav(`/quotes/${q.id}`)}><td className="mono">Q-{q.number}</td><td><b>{q.title || tt('(untitled)', '(sans titre)')}</b></td><td>{fleet(q.fleetId)}</td><td>{q.unit ?? '—'}</td><td><QuotePill q={q} /></td><td>{date(q.createdAt)}</td><td className="num">{money(totals(q).totalCents, lang, 2)}</td></tr>)}</tbody>
           </table></div>
@@ -91,7 +91,7 @@ export function QuoteDetail() {
       <div className="grid-job">
         <Card title={tt('Lines', 'Lignes')}>
           {!locked && <label className="f" style={{ marginBottom: 10 }}>{tt('Title', 'Titre')}<input value={q.title} onChange={e => actions.updateQuote(q.id, { title: e.target.value })} /></label>}
-          <div className="tscroll"><table className="t">
+          <div className="tscroll" tabIndex={0}><table className="t">
             <thead><tr><th>{tt('Item', 'Article')}</th><th className="num" style={{ width: 90 }}>{tt('Qty', 'Qté')}</th><th className="num" style={{ width: 120 }}>{tt('Price', 'Prix')}</th><th className="num" style={{ width: 120 }}>{tt('Amount', 'Montant')}</th>{!locked && <th style={{ width: 40 }} />}</tr></thead>
             <tbody>{q.lines.map(l => <tr key={l.id}>
               <td>{locked ? l.description : <input value={l.description} onChange={e => setLine(l.id, { description: e.target.value })} />}</td>

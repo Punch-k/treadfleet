@@ -29,7 +29,7 @@ function split(text) {
 }
 
 const vars = {};
-for (const file of ['rls_test.sql', 'rls_v2_test.sql']) for (const { sql, gset } of split(readFileSync(`supabase/tests/${file}`, 'utf8'))) {
+for (const file of readdirSync('supabase/tests').filter(f => /^rls_.*test\.sql$/.test(f)).sort()) for (const { sql, gset } of split(readFileSync(`supabase/tests/${file}`, 'utf8'))) {
   const s = sql.replace(/:'(\w+)'/g, (_, k) => `'${vars[k]}'`).replace(/pg_temp\.as_user/g, 'public.as_user_shim');
   try {
     const r = await db.query(s);

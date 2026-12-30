@@ -1,3 +1,4 @@
+// marker text is user data: always set with textContent, never innerHTML
 // Live map of technicians and jobs. Vector street map (MapLibre GL + OpenFreeMap "liberty" style: free, no API key,
 // commercial use allowed). Crisp at any zoom, with roads, highway shields and labels like a consumer map app.
 import { useEffect, useRef } from 'react';
@@ -13,7 +14,7 @@ function jobEl(j: Job, selected: boolean, onClick?: () => void) {
   const el = document.createElement('button');
   const c = j.priority === 'urgent' ? '#c0362c' : j.type === 'yard_check' ? '#2457c5' : j.type === 'shop' ? '#6941c6' : '#d98e04';
   el.className = `mk-job${selected ? ' on' : ''}`; el.style.setProperty('--c', c);
-  el.setAttribute('aria-label', `Job ${j.number}`); el.innerHTML = `<span>${j.unit || '#' + j.number}</span>`;
+  el.setAttribute('aria-label', `${j.unit || '#' + j.number}, job ${j.number}`); el.replaceChildren(Object.assign(document.createElement('span'), { textContent: j.unit || '#' + j.number }));
   if (onClick) el.onclick = e => { e.stopPropagation(); onClick(); };
   return el;
 }
@@ -21,7 +22,8 @@ function techEl(t: Technician) {
   const el = document.createElement('div');
   el.className = 'mk-tech'; el.style.setProperty('--c', t.color);
   const ini = t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  el.innerHTML = `<i>${ini}</i><span>${t.name} · ${t.truck}</span>`;
+  el.replaceChildren(Object.assign(document.createElement('i'), { textContent: ini, ariaHidden: 'true' }), Object.assign(document.createElement('span'), { textContent: `${t.name} · ${t.truck}` }));
+  el.setAttribute('aria-label', `${t.name} · ${t.truck}`); el.setAttribute('role', 'img');
   return el;
 }
 

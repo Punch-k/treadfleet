@@ -5,7 +5,11 @@ import type { Company, Fleet, Job, JobLine, Lang, PriceItem, TorqueRecord } from
 import type { Bay, Casing, Driver, Dvir, FuelEntry, Geofence, Payment, PmSchedule, PurchaseOrder, Quote, Request, Rule, StockLevel, StockMove, Technician, TimeEntry, Unit, UnitPos, Vendor } from './domain/fleet';
 import { DEFAULT_RULES } from './domain/fleet';
 import { uid } from './domain/lines';
+import { termsDays } from './domain/accounts';
 import { buildDemo } from './data/seed';
+import { buildTires } from './data/seedTires';
+import { applyTireChange, parseDot, type Tire, type TireChange } from './domain/tires';
+import { HOSTED } from './backend/supabase';
 
 export type Role = 'owner' | 'tech' | 'fleet';
 
@@ -16,6 +20,8 @@ export interface State {
   units: Unit[]; techs: Technician[]; stock: StockLevel[]; moves: StockMove[];
   casings: Casing[]; requests: Request[]; payments: Payment[]; rules: Rule[]; quotes: Quote[];
   geofences: Geofence[]; pm: PmSchedule[]; dvirs: Dvir[]; drivers: Driver[]; fuel: FuelEntry[]; vendors: Vendor[]; pos: PurchaseOrder[]; bays: Bay[]; time: TimeEntry[];
+  /** every tracked tire (DOT, position, history) */
+  tires: Tire[];
   lang: Lang; role: Role; techId?: string; portalFleetId?: string;
   /** onboarding: steps the owner finished or dismissed */
   onboarding: { dismissed?: boolean; seen: string[] };
@@ -24,9 +30,11 @@ export interface State {
 }
 
 const KEY = 'treadfleet-demo-v2';
-const empty: State = { v: 2, fleets: [], prices: [], jobs: [], units: [], techs: [], stock: [], moves: [], casings: [], requests: [], payments: [], rules: DEFAULT_RULES, quotes: [], geofences: [], pm: [], dvirs: [], drivers: [], fuel: [], vendors: [], pos: [], bays: [{ id: 'bay1', name: 'Bay 1' }, { id: 'bay2', name: 'Bay 2' }], time: [], lang: 'en', role: 'owner', onboarding: { seen: [] }, value: { paperMinPerJob: 20, officeRate: 35, missedLinePct: 4, paperDaysToInvoice: 5 } };
+const empty: State = { v: 2, fleets: [], prices: [], jobs: [], units: [], techs: [], stock: [], moves: [], casings: [], requests: [], payments: [], rules: DEFAULT_RULES, quotes: [], geofences: [], pm: [], dvirs: [], drivers: [], fuel: [], vendors: [], pos: [], bays: [{ id: 'bay1', name: 'Bay 1' }, { id: 'bay2', name: 'Bay 2' }], time: [], tires: [], lang: 'en', role: 'owner', onboarding: { seen: [] }, value: { paperMinPerJob: 20, officeRate: 35, missedLinePct: 4, paperDaysToInvoice: 5 } };
 
 function load(): State {
+  // hosted: business data lives on the server only; just the language preference is kept locally
+  if (HOSTED) { try { const l = localStorage.getItem('treadfleet-lang'); return { ...empty, lang: l === 'fr' ? 'fr' : 'en' }; } catch { return empty; } }
   try { const s = localStorage.getItem(KEY); if (s) { const p = JSON.parse(s); if (p.v === 2) return { ...empty, ...p, value: { ...empty.value, ...p.value }, onboarding: { ...empty.onboarding, ...p.onboarding } }; } } catch { /* private mode */ }
   return empty;
 }
@@ -36,11 +44,14 @@ const subs = new Set<() => void>();
 let saveT: number | undefined;
 function emit() {
   window.clearTimeout(saveT);
-  saveT = window.setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota or private mode */ } }, 120);
+  saveT = window.setTimeout(() => { try { if (HOSTED) localStorage.setItem('treadfleet-lang', state.lang); else localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota or private mode */ } }, 120);
   subs.forEach(f => f());
 }
 export function set(fn: (s: State) => State) { state = fn(state); emit(); }
 export function get() { return state; }
+export function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
+/** Hosted sync only: swap in the server's copy. */
+export function replaceState(next: State) { state = next; emit(); }
 export function useStore<T>(sel: (s: State) => T): T {
   return useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => sel(state));
 }
@@ -65,7 +76,31 @@ export const actions = {
   setTech: (techId: string) => set(s => ({ ...s, techId })),
   saveCompany: (c: Company) => set(s => ({ ...s, company: c })),
   reset: () => { state = { ...empty, lang: state.lang }; emit(); },
-  loadDemo: () => set(s => ({ ...empty, ...buildDemo(), lang: s.lang, role: s.role, techId: undefined, portalFleetId: undefined })),
+  loadDemo: () => set(s => { const d = buildDemo(); return { ...empty, ...d, tires: buildTires(d.units), lang: s.lang, role: s.role, techId: undefined, portalFleetId: undefined }; }),
+  /** receive tires into stock (from a PO or a walk-in); returns the new ids. DOT is required and checked. */
+  receiveTires: (items: Array<Omit<Tire, 'id' | 'status' | 'events' | 'kmRun'>>): string[] => {
+    const ids = items.map(() => uid('tr'));
+    const at = now();
+    set(s => ({ ...s, tires: [...s.tires, ...items.map((t, i) => {
+      const d = parseDot(t.dot); if (!d.valid) throw new Error(`DOT code not valid: ${t.dot}`);
+      if (s.tires.some(x => x.dot === d.normalised && x.status !== 'scrapped')) throw new Error(`DOT ${d.normalised} is already in the register`);
+      return { ...t, dot: d.normalised, id: ids[i], status: 'in_stock' as const, kmRun: 0, events: [{ at, kind: 'received' as const }] };
+    })] }));
+    return ids;
+  },
+  /** a technician's tire change on a job: updates the tire register, the unit's wheel map and the job record together */
+  recordTireChange: (jobId: string, ch: TireChange) => set(s => {
+    const j = s.jobs.find(x => x.id === jobId); if (!j || frozen(j)) return s;
+    const u = s.units.find(x => x.id === j.unitId || (x.number === j.unit && x.fleetId === j.fleetId)); if (!u) throw new Error('this job has no unit');
+    const tires = applyTireChange(s.tires, ch, { unitId: u.id, fleetId: u.fleetId, odometerKm: u.odometerKm, at: now(), jobId });
+    const on = ch.onTireId ? tires.find(t => t.id === ch.onTireId) : undefined;
+    const wheel = { ...u.tires };
+    if (on) wheel[ch.posKey] = { size: on.size, brand: on.brand, tread32: on.tread32 ?? 0, installedAt: now() };
+    else delete wheel[ch.posKey];
+    const label = [ch.offTireId && `off ${s.tires.find(t => t.id === ch.offTireId)?.dot} (${ch.reason})`, on && `on ${on.dot}`].filter(Boolean).join(', ');
+    return { ...s, tires, units: s.units.map(x => (x.id === u.id ? { ...x, tires: wheel } : x)),
+      jobs: s.jobs.map(x => (x.id === jobId ? log({ ...x, tireChanges: [...(x.tireChanges ?? []), { ...ch, offDot: s.tires.find(t => t.id === ch.offTireId)?.dot, onDot: on?.dot }] }, `tire ${ch.posKey}: ${label}`) : x)) };
+  }),
 
   upsertFleet: (f: Fleet) => set(s => ({ ...s, fleets: s.fleets.some(x => x.id === f.id) ? s.fleets.map(x => (x.id === f.id ? f : x)) : [...s.fleets, f] })),
   deleteFleet: (id: string) => set(s => ({ ...s, fleets: s.fleets.filter(x => x.id !== id) })),
@@ -96,8 +131,7 @@ export const actions = {
   }),
   markSent: (id: string) => set(s => {
     const j = s.jobs.find(x => x.id === id); if (!j) return s;
-    const terms = s.fleets.find(f => f.id === j.fleetId)?.notes?.match(/net\s*(\d+)/i)?.[1];
-    const due = new Date(Date.now() + (terms ? +terms : 30) * 864e5).toISOString();
+    const due = new Date(Date.now() + termsDays(s.fleets.find(f => f.id === j.fleetId)) * 864e5).toISOString();
     return { ...s, jobs: s.jobs.map(x => (x.id === id ? log({ ...x, status: 'sent', sentAt: now(), dueAt: due }, 'sent to fleet') : x)) };
   }),
   recordPayment: (p: Omit<Payment, 'id'>) => set(s => ({
@@ -107,6 +141,17 @@ export const actions = {
   convertRequest: (rid: string, jobId: string) => set(s => ({ ...s, requests: s.requests.map(r => (r.id === rid ? { ...r, status: 'converted', jobId } : r)) })),
   dismissRequest: (rid: string) => set(s => ({ ...s, requests: s.requests.map(r => (r.id === rid ? { ...r, status: 'dismissed' } : r)) })),
   setStock: (priceItemId: string, location: string, qty: number) => set(s => ({ ...s, stock: s.stock.map(x => (x.priceItemId === priceItemId && x.location === location ? { ...x, qty: Math.max(0, qty) } : x)) })),
+  /** stock count / opening stock import: set on-hand (and min) per item and location, logging each change as a count */
+  importStock: (rows: Array<{ priceItemId: string; location: string; qty: number; min?: number }>) => set(s => {
+    let stock = [...s.stock]; const moves = [...s.moves];
+    for (const r of rows) {
+      const i = stock.findIndex(x => x.priceItemId === r.priceItemId && x.location === r.location);
+      const was = i >= 0 ? stock[i].qty : 0;
+      if (i >= 0) stock[i] = { ...stock[i], qty: r.qty, min: r.min ?? stock[i].min }; else stock = [...stock, { priceItemId: r.priceItemId, location: r.location, qty: r.qty, min: r.min ?? 0 }];
+      if (r.qty !== was) moves.push({ id: uid('mv'), at: now(), priceItemId: r.priceItemId, to: r.location, qty: r.qty - was, reason: 'count' });
+    }
+    return { ...s, stock, moves };
+  }),
   transfer: (priceItemId: string, from: string, to: string, qty: number) => set(s => ({
     ...s,
     stock: s.stock.map(x => x.priceItemId !== priceItemId ? x : x.location === from ? { ...x, qty: Math.max(0, x.qty - qty) } : x.location === to ? { ...x, qty: x.qty + qty } : x),
@@ -180,6 +225,14 @@ export const actions = {
   addFuel: (f: Omit<FuelEntry, 'id'>) => set(s => ({ ...s, fuel: [{ ...f, id: uid('fu') }, ...s.fuel] })),
   addFuelBatch: (rows: Array<Omit<FuelEntry, 'id'>>) => set(s => ({ ...s, fuel: [...rows.map(f => ({ ...f, id: uid('fu') })), ...s.fuel] })),
   upsertVendor: (v: Vendor) => set(s => ({ ...s, vendors: s.vendors.some(x => x.id === v.id) ? s.vendors.map(x => (x.id === v.id ? v : x)) : [...s.vendors, v] })),
+  /** supplier catalogue import: merge costs into one vendor's price list */
+  setVendorCosts: (vendorId: string, costs: Record<string, number>) => set(s => ({ ...s, vendors: s.vendors.map(v => (v.id === vendorId ? { ...v, prices: { ...v.prices, ...costs } } : v)) })),
+  /** a hand-made draft PO for one vendor */
+  createPo: (vendorId: string, lines: PurchaseOrder['lines']): string => {
+    const id = uid('po');
+    set(s => ({ ...s, pos: [{ id, number: Math.max(3100, ...s.pos.map(p => p.number)) + 1, vendorId, status: 'draft' as const, createdAt: now(), lines }, ...s.pos] }));
+    return id;
+  },
   /** one draft PO per vendor for everything below its minimum, using each item's cheapest vendor */
   autoPurchaseOrders: (): number => {
     const low = state.stock.filter(x => x.min > 0 && x.qty < x.min);

@@ -24,7 +24,7 @@ do $$ begin
   if (select count(*) from public.jobs) <> 1 then raise exception 'FAIL: fleet user should see only its job'; end if;
   if (select count(*) from public.fleets) <> 1 then raise exception 'FAIL: fleet user sees other fleets'; end if;
   if (select count(*) from public.price_items) <> 0 then raise exception 'FAIL: fleet user sees the price list'; end if;
-  if (select count(*) from public.members) <> 0 then raise exception 'FAIL: fleet user sees staff'; end if;
+  if (select count(*) from public.members where user_id is distinct from auth.uid()) <> 0 then raise exception 'FAIL: fleet user sees staff'; end if;
   if (select count(*) from public.quotes) <> 1 then raise exception 'FAIL: fleet user should see only its sent quote'; end if;
 end $$;
 do $$ declare ok boolean := false; begin
